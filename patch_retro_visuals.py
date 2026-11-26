@@ -10,6 +10,10 @@ from pathlib import Path
 
 STAMP = time.strftime("%Y%m%d-%H%M%S")
 BACKUP_SUFFIX = f".bak-retro-visuals-{STAMP}"
+CONNECTED_PLANET = re.compile(
+    r'^([ \t]*"connected_planet":[ \t]*)self\.stargate\.connected_planet_name,',
+    re.MULTILINE,
+)
 OWNED_FILES = (
     "web/retro/css/retro_visuals.css",
     "web/retro/css/visual_settings.css",
@@ -254,9 +258,31 @@ def patch_web_server(path):
             fail("Unable to add Retro Visuals POST endpoint")
         text = text.replace(anchor, block + anchor, 1)
 
+    if 'self.get_retro_connected_planet_label(),' not in text:
+        text, count = CONNECTED_PLANET.subn(r'\1self.get_retro_connected_planet_label(),', text)
+        if count != 1:
+            fail("Unable to identify the connected planet field in dialing status")
+
     helper = r'''
 
     # RETRO_VISUALS_HELPERS_START
+    def get_retro_connected_planet_label(self):
+        from ipaddress import IPv4Address, IPv4Network
+
+        gate = self.stargate
+        name = gate.connected_planet_name
+        if gate.wormhole_active != 'incoming':
+            return name
+        if name and str(name).strip().lower() not in ('', 'unknown', 'unknown address'):
+            return name
+        try:
+            source = IPv4Address(str(getattr(gate, 'fan_gate_incoming_ip', None)))
+        except ValueError:
+            return name
+        if source in IPv4Network('172.30.0.0/16'):
+            return f'Subspace {source}'
+        return name
+
     def get_retro_visuals_config(self):
         defaults = {
             "background_mode": "default",
@@ -748,6 +774,10 @@ def restore(app):
     web_server = app / "classes/web_server.py"
     if web_server.exists():
         text = web_server.read_text(encoding="utf-8")
+        text = text.replace(
+            'self.get_retro_connected_planet_label(),',
+            'self.stargate.connected_planet_name,',
+        )
         text = re.sub(
             r'\n\s*elif request_path == "/get/retro_visuals":\n'
             r"\s*data = self\.get_retro_visuals_config\(\)\n",
