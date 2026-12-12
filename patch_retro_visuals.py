@@ -117,6 +117,11 @@ def patch_navigation(path):
 
 def patch_dial(path):
     text = path.read_text(encoding="utf-8")
+    if "RING_SYMBOLS_OUTGOING_QUEUE_FIX_STATE_START" in text:
+        print(
+            "Compatibility: Ring Symbols detected. Install and update order "
+            "is supported; when removing both, uninstall Retro Visuals first."
+        )
     legacy_incoming_guard = (
         "gateStatus.address_buffer_incoming.length <= 0" in text
         and "function shouldDisplayIncomingGlyphs()" not in text

@@ -43,6 +43,17 @@ chmod +x restore-retro-visuals.sh
 sudo ./restore-retro-visuals.sh
 ```
 
+### Compatibility with Stargate Ring Symbols
+
+Installation and updates are supported in either order. When both add-ons are
+being removed, uninstall **Retro Visuals first** and **Ring Symbols second**.
+This lets each surgical uninstaller see the file state it recorded. Reinstall
+Retro Visuals afterward only if you want to keep it without Ring Symbols.
+
+The installers print the same guidance when they detect the other add-on. A
+Ring Symbols uninstall that sees later Retro Visuals changes stops without
+overwriting `dial.js` and explains the required order.
+
 Restore removes the Retro Visuals menu link, injected JavaScript/CSS hooks,
 backend endpoints, and Retro Visuals overlay files. The menu link is removed
 from the active Retro navigation and from Stellar Archive's managed and
