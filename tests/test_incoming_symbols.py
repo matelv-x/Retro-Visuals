@@ -37,6 +37,12 @@ class IncomingSymbolsPatchTests(unittest.TestCase):
             path = root / "web/retro/js/dial.js"
             path.parent.mkdir(parents=True)
             original = COMMON.replace("    PENDING\n", pending)
+            if "gateStatus.address_buffer_incoming.length <= 0" in pending:
+                original = original.replace(
+                    "  if (bufferIndex < 9) {",
+                    "  if (bufferIndex < 9 && "
+                    "gateStatus.address_buffer_incoming.length <= 0) {",
+                )
             path.write_text(original, encoding="utf-8")
             PATCH.patch_dial(path)
             first = path.read_text(encoding="utf-8")
@@ -68,6 +74,15 @@ class IncomingSymbolsPatchTests(unittest.TestCase):
             "      shouldDisplayIncomingGlyphs()",
             result,
         )
+
+    def test_legacy_hidden_incoming_guard_round_trips(self):
+        result = self.patch(
+            "    if (\n"
+            "      buffer.length > bufferIndex &&\n"
+            "      gateStatus.address_buffer_incoming.length <= 0\n"
+            "    ) {\n"
+        )
+        self.assertIn("RETRO_VISUALS_ORIGINAL_INCOMING_GUARD", result)
 
     def test_new_install_defaults_to_symbols_in_boxes(self):
         runtime = (ROOT / "files/web/retro/js/retro_visuals.js").read_text(
