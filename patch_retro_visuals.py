@@ -117,6 +117,10 @@ def patch_navigation(path):
 
 def patch_dial(path):
     text = path.read_text(encoding="utf-8")
+    legacy_incoming_guard = (
+        "gateStatus.address_buffer_incoming.length <= 0" in text
+        and "function shouldDisplayIncomingGlyphs()" not in text
+    )
     helper = """function shouldDisplayIncomingGlyphs() {
   return (
     gateStatus.address_buffer_incoming.length === 0 ||
@@ -125,6 +129,10 @@ def patch_dial(path):
 }
 
 """
+    if legacy_incoming_guard:
+        helper = (
+            "// RETRO_VISUALS_ORIGINAL_INCOMING_GUARD: legacy-hidden\n" + helper
+        )
     if "function shouldDisplayIncomingGlyphs()" not in text:
         marker = "function dial() {\n"
         if marker not in text:
@@ -140,6 +148,14 @@ def patch_dial(path):
             "      buffer.length > bufferIndex &&\n"
             "      shouldDisplayIncomingGlyphs()\n    ) {",
         ),
+        (
+            "      buffer.length > bufferIndex &&\n"
+            "      gateStatus.address_buffer_incoming.length <= 0\n"
+            "    ) {",
+            "      buffer.length > bufferIndex &&\n"
+            "      shouldDisplayIncomingGlyphs()\n"
+            "    ) {",
+        ),
     )
     if not any(patched in text for _, patched in pending_glyph_variants):
         for original, patched in pending_glyph_variants:
@@ -148,11 +164,21 @@ def patch_dial(path):
                 break
         else:
             fail("Unable to guard the pending incoming glyph in dial.js")
-    text = text.replace(
-        "  if (bufferIndex < 9) {\n",
-        "  if (bufferIndex < 9 && shouldDisplayIncomingGlyphs()) {\n",
-        1,
-    )
+    if "  if (bufferIndex < 9 && shouldDisplayIncomingGlyphs()) {\n" not in text:
+        variants = (
+            "  if (bufferIndex < 9) {\n",
+            "  if (bufferIndex < 9 && gateStatus.address_buffer_incoming.length <= 0) {\n",
+        )
+        for original in variants:
+            if original in text:
+                text = text.replace(
+                    original,
+                    "  if (bufferIndex < 9 && shouldDisplayIncomingGlyphs()) {\n",
+                    1,
+                )
+                break
+        else:
+            fail("Unable to guard the active incoming glyph in dial.js")
     lock_variants = (
         (
             """      setTimeout(() => newGlyph.classList.add('locked'), 1);
@@ -708,6 +734,13 @@ def restore(app):
     dial = app / "web/retro/js/dial.js"
     if dial.exists():
         text = dial.read_text(encoding="utf-8")
+        legacy_incoming_guard = (
+            "// RETRO_VISUALS_ORIGINAL_INCOMING_GUARD: legacy-hidden" in text
+        )
+        text = text.replace(
+            "// RETRO_VISUALS_ORIGINAL_INCOMING_GUARD: legacy-hidden\n",
+            "",
+        )
         text = text.replace(
             """function shouldDisplayIncomingGlyphs() {
   return (
@@ -728,13 +761,23 @@ def restore(app):
             "      buffer.length > bufferIndex &&\n"
             "      shouldDisplayIncomingGlyphs()\n"
             "    ) {",
-            "      buffer.length > bufferIndex\n"
-            "    ) {",
+            (
+                "      buffer.length > bufferIndex &&\n"
+                "      gateStatus.address_buffer_incoming.length <= 0\n"
+                "    ) {"
+                if legacy_incoming_guard
+                else "      buffer.length > bufferIndex\n    ) {"
+            ),
             1,
         )
         text = text.replace(
             "  if (bufferIndex < 9 && shouldDisplayIncomingGlyphs()) {\n",
-            "  if (bufferIndex < 9) {\n",
+            (
+                "  if (bufferIndex < 9 && "
+                "gateStatus.address_buffer_incoming.length <= 0) {\n"
+                if legacy_incoming_guard
+                else "  if (bufferIndex < 9) {\n"
+            ),
             1,
         )
         delay_variants = (
