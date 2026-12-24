@@ -19,13 +19,30 @@ function reflect(button, state) {
     : `Silence Mode ${state.active ? 'ON' : 'OFF'}`;
 }
 
-export function initializeSilence() {
-  const button = document.querySelector('.a-silence-mode');
-  if (!button) return;
+export function initializeSilence(button = document.querySelector('.a-silence-mode')) {
+  if (!button || button.dataset.silenceBound) return;
+  button.dataset.silenceBound = 'true';
+  if (!document.querySelector('[data-retro-silence-styles]')) {
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = '/retro/css/retro_silence.css?v=2';
+    stylesheet.dataset.retroSilenceStyles = '';
+    document.head.append(stylesheet);
+  }
   let updating = false;
-  getState().then((state) => reflect(button, state)).catch(() => {
-    button.title = 'Silence status unavailable';
-  });
+  const refresh = async () => {
+    if (updating) return;
+    try {
+      const state = await getState();
+      if (!updating) reflect(button, state);
+    } catch {
+      button.title = 'Silence status unavailable';
+    }
+  };
+  refresh();
+  window.addEventListener('focus', refresh);
+  button.closest('.dropdown')?.querySelector('.dropbtn, .dropdown-toggle')
+    ?.addEventListener('click', refresh);
   button.addEventListener('click', async (event) => {
     event.preventDefault();
     if (updating) return;

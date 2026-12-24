@@ -44,6 +44,7 @@
   "restart_required": true,
   "update_notes": [
     "Silence checks the saved request and the running service after restart.",
-    "Silence uses simulated local outputs and keeps the saved motor, speaker and DHD preferences for restoration."
+    "Silence uses simulated local outputs and keeps the saved motor, speaker and DHD preferences for restoration.",
+    "Classic and Retro menus share the Silence status. Green means off and red means on."
   ]
 }

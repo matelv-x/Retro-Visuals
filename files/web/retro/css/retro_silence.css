@@ -1,0 +1,18 @@
+.silence-mode-dot {
+  display: inline-block;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: .78em;
+  height: .78em;
+  margin-inline-end: .35em;
+  border: 2px solid #788891;
+  border-radius: 50%;
+}
+
+.silence-mode-off .silence-mode-dot {
+  border-color: #2ecc71;
+}
+
+.silence-mode-on .silence-mode-dot {
+  border-color: #ff4d4d;
+}

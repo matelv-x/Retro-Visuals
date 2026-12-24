@@ -39,6 +39,14 @@ def status(gate):
     return {"success": True, "active": active, "requested": requested}
 
 
+def is_legacy_toggle(data):
+    fields = OUTPUT_SETTINGS - {"dhd_enable"}
+    if data.keys() != fields:
+        return False
+    audio = data["audio_enable"]
+    return type(audio) is bool and all(value is audio for value in data.values())
+
+
 def update_request(handler, body):
     headers = handler.headers
     content_type = headers.get("Content-Type", "").split(";", 1)[0].strip().lower()

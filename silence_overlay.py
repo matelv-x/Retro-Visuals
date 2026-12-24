@@ -5,10 +5,11 @@ import re
 
 ASSETS = (
     "classes/retro_silence.py", "config/retro-silence-alsa.conf",
-    "web/retro/js/retro_silence.js",
+    "web/retro/js/retro_silence.js", "web/retro/css/retro_silence.css",
 )
 NAV = "web/retro/js/navigation.js"
-JS_LINK = '<a href="#" class="a-silence-mode silence-mode-off"><span class="silence-mode-dot"></span><span>Silence</span></a>'
+ORIGINAL_NAV = "web/js/top_menu.js"
+JS_LINK = '<a href="#" class="a-silence-mode"><span class="silence-mode-dot"></span><span>Silence</span></a>'
 
 
 def block(text, anchor, body, marker, before=True):
@@ -34,7 +35,7 @@ def patch_nav(text):
     if "silenceModeToggle" in text:
         raise ValueError("Unsupported local Silence code in navigation.js")
     text = text.replace("import './retro_visuals.js';",
-        "import './retro_visuals.js';\nimport { initializeSilence } from './retro_silence.js?v=1'; // RETRO_VISUALS_SILENCE", 1)
+        "import './retro_visuals.js';\nimport { initializeSilence } from './retro_silence.js?v=2'; // RETRO_VISUALS_SILENCE", 1)
     anchor = "            <a ${isActive('/sound_board.htm')}>Sound Board</a>"
     if text.count(anchor) != 1:
         raise ValueError("Missing or ambiguous Silence navigation anchor")
@@ -45,6 +46,44 @@ def patch_nav(text):
     return text.rstrip() + "\nqueueMicrotask(initializeSilence); // RETRO_VISUALS_SILENCE\n"
 
 
+
+def patch_original_nav(text):
+    legacy = (r"(?ms)^function silence_mode_bool_from_config\(configData\) \{.*?"
+              r"^\$\(function\(\) \{\n[ \t]*install_silence_mode_menu_button\(\);"
+              r"\n\}\);\n?")
+    text = re.sub(legacy, "", clean_original_nav(text))
+    if "silence_mode_toggle" in text or "silenceModeMenuButton" in text:
+        raise ValueError("Unsupported local Silence code in the classic menu")
+    return text.rstrip() + """
+// RETRO_VISUALS_SILENCE_ORIGINAL_BEGIN
+$(function () {
+    const admin = document.querySelector('#dropdown01');
+    const menu = admin?.parentElement.querySelector('.dropdown-menu');
+    if (!menu) return;
+    const config = menu.querySelector('a[href="config.htm"], a[href="/config.htm"]');
+    const button = document.createElement('a');
+    button.id = 'silenceModeMenuButton';
+    button.className = 'dropdown-item silence-mode-menu-button';
+    button.href = '#';
+    button.innerHTML = '<span class="silence-mode-dot" aria-hidden="true"></span>Silence';
+    if (config) config.before(button);
+    else menu.append(button);
+    import('/retro/js/retro_silence.js?v=2').then(({ initializeSilence }) => {
+        initializeSilence(button);
+    }).catch(() => {
+        button.title = 'Silence module unavailable';
+    });
+});
+// RETRO_VISUALS_SILENCE_ORIGINAL_END
+"""
+
+
+def clean_original_nav(text):
+    return re.sub(
+        r"(?ms)^// RETRO_VISUALS_SILENCE_ORIGINAL_BEGIN\n.*?^// RETRO_VISUALS_SILENCE_ORIGINAL_END\n?",
+        "", text,
+    )
+
 def candidate(app):
     values = {}
 
@@ -52,6 +91,8 @@ def candidate(app):
         return (app / rel).read_text(encoding="utf-8")
 
     values[NAV] = patch_nav(read(NAV))
+    if (app / ORIGINAL_NAV).is_file():
+        values[ORIGINAL_NAV] = patch_original_nav(read(ORIGINAL_NAV))
     main = "main.py"
     values[main] = block(strip_hooks(read(main)), "        self.electronics = Electronics(self)\n",
         "        from retro_silence import configure\n"
@@ -71,6 +112,12 @@ def candidate(app):
         '                self.send_json_response(status(self.stargate))\n'
         '                return\n', "GET", before=False)
     values[web] = block(text, post_anchor.group(),
+        '            if self.path == "/update/config" and isinstance(data, dict):\n'
+        '                from retro_silence import is_legacy_toggle\n'
+        '                if is_legacy_toggle(data):\n'
+        '                    self.send_response(409, "Reload the gate page for the current Silence switch")\n'
+        '                    self.end_headers()\n'
+        '                    return\n'
         '            if self.path == "/update/retro_silence":\n'
         '                from retro_silence import update_request\n'
         '                self.send_json_response(update_request(self, data))\n'
@@ -95,11 +142,13 @@ def strip_hooks(text):
 
 
 def remove(app, write):
-    for rel in ("main.py", "classes/web_server.py", "extras_led_watcher.py", NAV):
+    for rel in ("main.py", "classes/web_server.py", "extras_led_watcher.py", NAV, ORIGINAL_NAV):
         path = app / rel
         if path.is_file():
             old = path.read_text(encoding="utf-8")
             cleaned = strip_hooks(old)
             if rel == NAV:
                 cleaned = clean_nav(cleaned)
+            if rel == ORIGINAL_NAV:
+                cleaned = clean_original_nav(cleaned)
             write(path, cleaned)

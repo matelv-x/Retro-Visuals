@@ -102,7 +102,8 @@ def patch_html(path):
             text = text.replace("</body>", script + "\n</body>", 1)
         else:
             fail(f"Unable to patch runtime script into {path}")
-    text = text.replace('src="js/navigation.js"', 'src="js/navigation.js?retro-silence=1"')
+    text = re.sub(r'src="js/navigation\.js(?:\?retro-silence=\d+)?"',
+                  'src="js/navigation.js?retro-silence=2"', text)
     write_if_changed(path, text)
 
 
