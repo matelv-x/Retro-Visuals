@@ -247,3 +247,14 @@ overlay. It does not replace the full Retro interface or the full SG1 project.
 ## License
 
 Released under the MIT License. See [LICENSE](LICENSE).
+
+
+## Silence
+
+Open **Admin → Silence** in Retro while the gate is idle. The service restarts
+with simulated motors, chevron LEDs and wormhole LEDs, keyboard-mode DHD,
+and a null local audio output. The API confirms the mode loaded by the restarted
+service. Exit Silence before uninstalling. The saved SG1 hardware and audio
+settings are used again after exiting the mode. In-browser visual and audio
+preferences are separate. Highlander's compatible WHITE LED watcher uses
+the mode marker after its next start.

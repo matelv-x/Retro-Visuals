@@ -98,3 +98,15 @@ body.retro-custom-colors .sidebar .keyboard div svg ellipse:first-of-type {
 body.retro-custom-colors .sidebar .keyboard div svg ellipse:nth-of-type(2) {
   fill: var(--retro-keyboard-symbol-color) !important;
 }
+
+.a-silence-mode .silence-mode-dot {
+  display: inline-block;
+  width: .55em;
+  height: .55em;
+  margin-inline-end: .45em;
+  border-radius: 50%;
+  background: #788891;
+}
+.a-silence-mode.silence-mode-on .silence-mode-dot {
+  background: #6adea4;
+}

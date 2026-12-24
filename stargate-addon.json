@@ -4,10 +4,46 @@
   "id": "retro-visuals",
   "name": "Retro Visuals",
   "repository": "matelv-x/Retro-Visuals",
-  "platforms": ["v4"],
-  "detect": {"all": [{"path": "web/retro/js/retro_visuals.js"}, {"path": "web/retro/visual_settings.html"}]},
-  "archive_integration_files": ["classes/web_server.py", "web/retro/address_book.html", "web/retro/js/navigation.js"],
-  "install": {"argv": ["./install-retro-visuals.sh"], "env": {"APP_DIR": "{sg1_root}"}, "timeout": 900},
-  "uninstall": {"argv": ["./restore-retro-visuals.sh"], "env": {"APP_DIR": "{sg1_root}"}, "timeout": 900},
-  "restart_required": true
+  "platforms": [
+    "v4"
+  ],
+  "detect": {
+    "all": [
+      {
+        "path": "web/retro/js/retro_visuals.js"
+      },
+      {
+        "path": "web/retro/visual_settings.html"
+      }
+    ]
+  },
+  "archive_integration_files": [
+    "classes/web_server.py",
+    "web/retro/address_book.html",
+    "web/retro/js/navigation.js",
+    "main.py"
+  ],
+  "install": {
+    "argv": [
+      "./install-retro-visuals.sh"
+    ],
+    "env": {
+      "APP_DIR": "{sg1_root}"
+    },
+    "timeout": 900
+  },
+  "uninstall": {
+    "argv": [
+      "./restore-retro-visuals.sh"
+    ],
+    "env": {
+      "APP_DIR": "{sg1_root}"
+    },
+    "timeout": 900
+  },
+  "restart_required": true,
+  "update_notes": [
+    "Silence checks the saved request and the running service after restart.",
+    "Silence uses simulated local outputs and keeps the saved motor, speaker and DHD preferences for restoration."
+  ]
 }

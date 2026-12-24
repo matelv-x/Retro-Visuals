@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+import silence_overlay
+
 
 STAMP = time.strftime("%Y%m%d-%H%M%S")
 BACKUP_SUFFIX = f".bak-retro-visuals-{STAMP}"
@@ -15,6 +17,7 @@ CONNECTED_PLANET = re.compile(
     re.MULTILINE,
 )
 OWNED_FILES = (
+    *silence_overlay.ASSETS,
     "web/retro/css/retro_visuals.css",
     "web/retro/css/visual_settings.css",
     "web/retro/js/retro_visuals.js",
@@ -56,7 +59,10 @@ def write_if_changed(path, text):
     if old == text:
         return False
     backup(path)
-    path.write_text(text, encoding="utf-8")
+    original = path.read_bytes() if path.exists() else b""
+    if b"\r\n" in original and b"\n" not in original.replace(b"\r\n", b""):
+        text = text.replace("\n", "\r\n")
+    path.write_bytes(text.encode("utf-8"))
     print(f"Patched: {path}")
     return True
 
@@ -96,6 +102,7 @@ def patch_html(path):
             text = text.replace("</body>", script + "\n</body>", 1)
         else:
             fail(f"Unable to patch runtime script into {path}")
+    text = text.replace('src="js/navigation.js"', 'src="js/navigation.js?retro-silence=1"')
     write_if_changed(path, text)
 
 
@@ -684,10 +691,11 @@ def patch_web_server(path):
     elif "def get_retro_visuals_config(self):" not in text:
         text = text.rstrip() + helper + "\n"
 
-    write_if_changed(path, text)
+    write_if_changed(path, text.rstrip() + "\n")
 
 
 def install(app, files):
+    silence_overlay.candidate(app)
     for rel in PATCHED_FILES:
         if not (app / rel).exists():
             fail(f"Required SG1/Retro file missing: {app / rel}")
@@ -699,6 +707,8 @@ def install(app, files):
         if path.exists():
             patch_html(path)
     patch_web_server(app / "classes/web_server.py")
+    for rel, value in silence_overlay.candidate(app).items():
+        write_if_changed(app / rel, value)
     py_compile.compile(
         str(app / "classes/web_server.py"),
         cfile="/tmp/stargate_web_server_retro_visuals_check.pyc",
@@ -708,6 +718,9 @@ def install(app, files):
 
 
 def restore(app):
+    if (app / "config/.retro-silence").exists():
+        fail("Turn Silence off before uninstalling Retro Visuals")
+    silence_overlay.remove(app, write_if_changed)
     def clean_navigation(navigation):
         if not navigation.exists():
             return
