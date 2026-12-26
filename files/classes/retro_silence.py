@@ -52,10 +52,29 @@ def update_request(handler, body):
     content_type = headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
     origin = headers.get("Origin")
     fetch_site = headers.get("Sec-Fetch-Site")
-    if (content_type != "application/json"
-            or fetch_site not in (None, "same-origin")
-            or (origin and urlsplit(origin).netloc.lower() != headers.get("Host", "").lower())):
-        return {"success": False, "message": "Use a same-origin JSON request."}
+    rejected = {"success": False, "message": "Use a same-origin JSON request."}
+    if content_type != "application/json" or fetch_site not in (None, "same-origin"):
+        return rejected
+
+    if origin is not None:
+        host = headers.get("Host", "")
+        try:
+            source = urlsplit(origin)
+            backend = urlsplit("//" + host)
+        except ValueError:
+            return rejected
+
+        # Apache replaces the backend Host and appends the public Host last.
+        # Only use that value when the request came over the loopback proxy.
+        if (handler.client_address[0] in ("127.0.0.1", "::1")
+                and backend.hostname in ("localhost", "127.0.0.1", "::1")):
+            forwarded = headers.get_all("X-Forwarded-Host", [])
+            if forwarded:
+                host = forwarded[-1].rsplit(",", 1)[-1].strip()
+
+        if (source.scheme not in ("http", "https") or not source.netloc
+                or source.netloc.lower() != host.lower()):
+            return rejected
     return update(handler.stargate, body)
 
 
